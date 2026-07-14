@@ -1116,9 +1116,34 @@ if (!window.location.search.includes('v=' + APP_VERSION)) {
 
 }
 
-const API_BASE = window.location.origin;
+// === API base ===
+// - Local dev / same-origin (Flask serves buy.html): leave empty (uses current origin).
+// - Hosted on GitHub Pages (or any static host): set BACKEND_URL below to your Render URL.
+//   To override per-deploy without editing source, append ?backend=https://... to the URL.
+(function(){
+  const DEFAULT_BACKEND = ''; // <-- Set to your Render URL when deployed, e.g. 'https://flowborn-poster-tool.onrender.com'. Leave '' for local Flask.
+  const qp = new URLSearchParams(window.location.search);
+  const fromQuery = qp.get('backend');
+  let backend = (fromQuery || DEFAULT_BACKEND || '').trim().replace(/\/+$/, '');
+  // Persist so cache-busting reloads don't lose the override.
+  try {
+    if (fromQuery) localStorage.setItem('flowborn_backend', backend);
+    else if (!backend) {
+      const stored = localStorage.getItem('flowborn_backend');
+      if (stored) backend = stored.trim().replace(/\/+$/, '');
+    }
+  } catch(e) {}
+  window.__BACKEND_URL__ = backend;
+})();
 
-const _RAW = API_BASE + '/api/data';
+const API_BASE = window.__BACKEND_URL__ || window.location.origin;
+
+function apiUrl(path) {
+  if (window.__BACKEND_URL__) return window.__BACKEND_URL__ + path;
+  return path; // same-origin: relative path keeps working with Flask static + API on same host.
+}
+
+const _RAW = apiUrl('/api/data');
 
 
 
@@ -1353,7 +1378,7 @@ async function doRegister() {
   showLoading('Đang đăng ký...');
 
   try {
-    const res = await fetch('/api/register', {
+    const res = await fetch(apiUrl('/api/register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1847,7 +1872,7 @@ async function purchase() {
 
   try {
 
-    const res = await fetch('/api/purchase-qr', {
+    const res = await fetch(apiUrl('/api/purchase-qr'), {
 
       method: 'POST',
 
@@ -1923,7 +1948,7 @@ async function checkAndActivateIfPaid(key, isAccount) {
 
     try {
 
-      const res = await fetch('/api/check-license', {
+      const res = await fetch(apiUrl('/api/check-license'), {
 
         method: 'POST',
 

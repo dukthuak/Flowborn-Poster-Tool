@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: flowborn-poster-backend
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: gunicorn server:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ADMIN_PASSWORD
+        generateValue: false
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        generateValue: false
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        generateValue: false
+        sync: false
+      - key: VIETQR_API_TOKEN
+        generateValue: false
+        sync: false

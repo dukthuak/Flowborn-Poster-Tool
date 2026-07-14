@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy frontend to GitHub Pages
 
 on:
   push:
@@ -16,9 +16,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Upload artifact
+      - name: Stage frontend bundle (buy.html + badges)
+        run: |
+          mkdir -p _site
+          cp buy.html _site/buy.html
+          cp -r badges _site/badges 2>/dev/null || true
+          # buy.html is the entrypoint; add a redirector so / serves it.
+          printf '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=buy.html"><title>Flowborn Poster Tool</title></head><body><a href="buy.html">Flowborn Poster Tool</a></body></html>' > _site/index.html
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: '.'
+          path: '_site'
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
