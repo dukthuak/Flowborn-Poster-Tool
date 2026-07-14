@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Flowborn Admin</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #0a0a0f; color: #e0e0e0; padding: 20px; }
+    .card { background: #12121a; border: 1px solid #1e1e2e; border-radius: 16px; padding: 20px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 10px; border-bottom: 1px solid #1e1e2e; text-align: left; font-size: 13px; }
+    th { color: #888; font-weight: 600; }
+    .btn { padding: 8px 14px; border: none; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .btn-approve { background: #00f5a0; color: #0a0a0f; }
+    .btn-confirm { background: #00d9f5; color: #0a0a0f; }
+    .badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .badge-approved { background: #00f5a020; color: #00f5a0; }
+    .badge-pending { background: #f5a62320; color: #f5a623; }
+    .badge-active { background: #00f5a020; color: #00f5a0; }
+    .badge-expired { background: #f5555520; color: #f55; }
+  </style>
+</head>
+<body>
+  <h1>Flowborn Admin</h1>
+  <div class="card">
+    <h2>Accounts</h2>
+    <table>
+      <thead>
+        <tr><th>Username</th><th>Name</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody id="accounts-body"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Licenses</h2>
+    <table>
+      <thead>
+        <tr><th>Key</th><th>Username</th><th>Plan</th><th>Status</th><th>Expires</th><th>Action</th></tr>
+      </thead>
+      <tbody id="licenses-body"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function load() {
+      const res = await fetch('/api/admin/accounts');
+      const data = await res.json();
+      const accountsBody = document.getElementById('accounts-body');
+      const licensesBody = document.getElementById('licenses-body');
+      accountsBody.innerHTML = '';
+      licensesBody.innerHTML = '';
+      for (const [username, acc] of Object.entries(data.accounts || {})) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${username}</td><td>${acc.name || '-'}</td><td><span class="badge badge-${acc.status === 'approved' ? 'approved' : 'pending'}">${acc.status || 'pending'}</span></td>
+        <td>${acc.status !== 'approved' ? `<button class="btn btn-approve" onclick="approve('${username}')">Duyệt</button>` : '-'}</td>`;
+        accountsBody.appendChild(tr);
+      }
+      for (const [key, lic] of Object.entries(data.licenses || {})) {
+        const isPending = lic.name && lic.name.includes('[CHO THANH TOAN]');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${key}</td><td>${lic.username || '-'}</td><td>${lic.plan || '-'}</td>
+        <td><span class="badge badge-${isPending ? 'pending' : 'active'}">${isPending ? 'Chờ TT' : 'Hoạt động'}</span></td>
+        <td>${lic.expires || '-'}</td>
+        <td>${isPending ? `<button class="btn btn-confirm" onclick="confirmPayment('${key}')">Xác nhận TT</button>` : '-'}</td>`;
+        licensesBody.appendChild(tr);
+      }
+    }
+
+    async function approve(username) {
+      await fetch('/api/admin/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      load();
+    }
+
+    async function confirmPayment(key) {
+      await fetch('/api/admin/confirm-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key })
+      });
+      load();
+    }
+
+    load();
+    setInterval(load, 5000);
+  </script>
+</body>
+</html>

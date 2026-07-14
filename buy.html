@@ -934,6 +934,8 @@ input::placeholder { color: #444; }
 
       <button class="btn-big" id="btn-activate" onclick="activate()">⚡ Kích hoạt ngay</button>
 
+      <button class="btn-big" id="btn-purchase" onclick="purchase()" style="display:none; margin-top:10px; background:#1e1e2e; color:#00d9f5;">💳 Mua key / Xác nhận thanh toán</button>
+
       <div class="result" id="activate-result"></div>
 
     </div>
@@ -944,7 +946,7 @@ input::placeholder { color: #444; }
 
     <div class="contact-bar">
 
-      💬 Mua gói Tuần/Tháng liên hệ: <strong>beterHa90</strong><br>
+      💬 Mua gói Tuần/Tháng liên hệ: <strong>@lemon_mmo</strong><br>
 
       <span style="font-size:12px; color:#555;">Zalo / Facebook / Telegram</span>
 
@@ -1078,7 +1080,7 @@ input::placeholder { color: #444; }
 
     <div class="contact-bar">
 
-      💬 Mua gói Tuần/Tháng liên hệ: <strong>beterHa90</strong><br>
+      💬 Mua gói Tuần/Tháng liên hệ: <strong>@lemon_mmo</strong><br>
 
       <span style="font-size:12px; color:#555;">Zalo / Facebook / Telegram</span>
 
@@ -1090,7 +1092,7 @@ input::placeholder { color: #444; }
 
   <div class="footer">
 
-    <a href="https://github.com/longbmtgithub/FlowbornPosterTool">GitHub</a> · © 2025 beterHa90
+    <a href="https://github.com/longbmtgithub/FlowbornPosterTool">GitHub</a> · © 2025 @lemon_mmo
 
   </div>
 
@@ -1106,7 +1108,7 @@ input::placeholder { color: #444; }
 
 // Force reload if outdated cache
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 if (!window.location.search.includes('v=' + APP_VERSION)) {
 
@@ -1114,7 +1116,9 @@ if (!window.location.search.includes('v=' + APP_VERSION)) {
 
 }
 
-const _RAW = 'https://gist.githubusercontent.com/longbmtgithub/a104c4c7c27608d9420e7ce94578b56c/raw/licenses.json';
+const API_BASE = window.location.origin;
+
+const _RAW = API_BASE + '/api/data';
 
 
 
@@ -1308,17 +1312,90 @@ async function doLogin() {
 
 async function doRegister() {
 
-  // Registration disabled on client — admin creates accounts
+  const user = document.getElementById('reg-user').value.trim().toLowerCase();
+  const pass = document.getElementById('reg-pass').value;
+  const pass2 = document.getElementById('reg-pass2').value;
+  const name = document.getElementById('reg-name').value.trim();
 
   const r = document.getElementById('auth-result');
 
-  r.style.display = 'block';
+  if (!user || !pass) {
+    r.style.display = 'block';
+    r.className = 'result error';
+    r.innerHTML = `<div class="icon">❌</div><h3>Nhập đầy đủ thông tin!</h3>`;
+    return;
+  }
 
-  r.className = 'result success';
+  if (user.length < 3) {
+    r.style.display = 'block';
+    r.className = 'result error';
+    r.innerHTML = `<div class="icon">❌</div><h3>Tên đăng nhập quá ngắn!</h3>`;
+    return;
+  }
 
-  r.innerHTML = `<div class="icon">📋</div><h3>Đăng ký tài khoản</h3><p>Liên hệ <strong>beterHa90</strong> (Zalo/Facebook/Telegram) để được tạo tài khoản.<br><br>Gửi kèm:<br>• Tên đăng nhập mong muốn<br>• Gói muốn mua (Tuần 30K / Tháng 80K)</p>`;
+  if (pass.length < 4) {
+    r.style.display = 'block';
+    r.className = 'result error';
+    r.innerHTML = `<div class="icon">❌</div><h3>Mật khẩu quá ngắn!</h3>`;
+    return;
+  }
 
-  toast('Liên hệ beterHa90 để đăng ký!', true);
+  if (pass !== pass2) {
+    r.style.display = 'block';
+    r.className = 'result error';
+    r.innerHTML = `<div class="icon">❌</div><h3>Mật khẩu không khớp!</h3>`;
+    return;
+  }
+
+  const btn = document.querySelector('#form-register .btn-big');
+  if (btn) { btn.disabled = true; btn.textContent = 'Đang đăng ký...'; }
+
+  showLoading('Đang đăng ký...');
+
+  try {
+    const res = await fetch('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: user,
+        password: pass,
+        display_name: name,
+        plan: selectedPlan
+      })
+    });
+
+    const data = await res.json();
+
+    hideLoading();
+
+    r.style.display = 'block';
+
+    if (data.success) {
+      r.className = 'result success';
+      r.innerHTML = `<div class="icon">✅</div><h3>Đăng ký thành công!</h3><p>${data.message}</p>`;
+      toast('Đăng ký thành công!', true);
+
+      document.getElementById('reg-user').value = '';
+      document.getElementById('reg-pass').value = '';
+      document.getElementById('reg-pass2').value = '';
+      document.getElementById('reg-name').value = '';
+
+      setTimeout(() => switchTab('login'), 1500);
+    } else {
+      r.className = 'result error';
+      r.innerHTML = `<div class="icon">❌</div><h3>Đăng ký thất bại</h3><p>${data.message}</p>`;
+      toast(data.message, false);
+    }
+  } catch (e) {
+    hideLoading();
+    r.style.display = 'block';
+    r.className = 'result error';
+    r.innerHTML = `<div class="icon">❌</div><h3>Lỗi kết nối</h3><p>Không thể kết nối đến server. Vui lòng thử lại sau.</p>`;
+    toast('Lỗi kết nối', false);
+  } finally {
+    const btn = document.querySelector('#form-register .btn-big');
+    if (btn) { btn.disabled = false; btn.textContent = 'Tạo tài khoản'; }
+  }
 
 }
 
@@ -1370,7 +1447,7 @@ async function onLoggedIn() {
 
   if (acc && acc.status === 'pending') {
 
-    showAuthError('⏳ Tài khoản đang chờ admin duyệt!\nLiên hệ beterHa90 để được duyệt.');
+    showAuthError('⏳ Tài khoản đang chờ admin duyệt!\nLiên hệ @lemon_mmo để được duyệt.');
 
     currentUser = null;
 
@@ -1596,7 +1673,7 @@ function selectPlan(el) {
 
   const btn = document.getElementById('btn-activate');
 
-  btn.textContent = selectedPlan === 'trial' ? '⚡ Kích hoạt miễn phí' : '📋 Đăng ký & Liên hệ thanh toán';
+  btn.textContent = selectedPlan === 'trial' ? '⚡ Kích hoạt miễn phí' : '💳 Mua & Kích hoạt ngay';
 
 }
 
@@ -1656,7 +1733,7 @@ async function activate() {
 
         showActivateResult('error', '🚫', 'Đã hết lượt dùng thử!',
 
-          'Mỗi tài khoản/thiết bị chỉ được dùng thử 1 lần.<br>Liên hệ <strong>beterHa90</strong> để mua gói Tuần/Tháng.', key, null, isAccount);
+          'Mỗi tài khoản/thiết bị chỉ được dùng thử 1 lần.<br>Liên hệ <strong>@lemon_mmo</strong> để mua gói Tuần/Tháng.', key, null, isAccount);
 
         btn.disabled = false; btn.textContent = origText;
 
@@ -1682,19 +1759,11 @@ async function activate() {
 
       const isExpired = lic.expires && new Date() > new Date(lic.expires + 'T23:59:59');
 
-      const isPending = lic.name && lic.name.includes('[CHO THANH TOAN]');
-
       if (isExpired || lic.max === 0) {
 
         showActivateResult('error', '⏰', 'License đã hết hạn!',
 
-          'Liên hệ <strong>beterHa90</strong> để gia hạn hoặc mua gói mới.', key, lic, isAccount);
-
-      } else if (isPending) {
-
-        showActivateResult('error', '⏳', 'Chờ thanh toán!',
-
-          'Liên hệ <strong>beterHa90</strong> để hoàn tất thanh toán.', key, lic, isAccount);
+          'Liên hệ <strong>@lemon_mmo</strong> để gia hạn hoặc mua gói mới.', key, lic, isAccount);
 
       } else {
 
@@ -1706,11 +1775,27 @@ async function activate() {
 
     } else {
 
-      // No license found — show contact
+      if (plan.auto) {
 
-      showActivateResult('error', '🔒', 'Chưa có license!',
+        showActivateResult('success', '✅', 'Kích hoạt dùng thử',
 
-        'Liên hệ <strong>beterHa90</strong> (Zalo/Facebook/Telegram) để mua gói:<br><br>• Gói Tuần: <strong>30K</strong> (999 lượt, 7 ngày)<br>• Gói Tháng: <strong>80K</strong> (Không giới hạn, 30 ngày)', key, null, isAccount);
+          'Đã kích hoạt gói dùng thử miễn phí.', key, {
+
+            max: plan.max,
+
+            expires: getExpiry(plan.days),
+
+            name: 'Dung thu'
+
+          }, isAccount);
+
+      } else {
+
+        showActivateResult('pending', '💳', 'Tạo yêu cầu mua key',
+
+          'Nhấn nút bên dưới để tạo key và chuyển thanh toán.<br><br>• Gói Tuần: <strong>30K</strong> (999 lượt, 7 ngày)<br>• Gói Tháng: <strong>80K</strong> (Không giới hạn, 30 ngày)', key, null, isAccount);
+
+      }
 
     }
 
@@ -1736,9 +1821,159 @@ async function activate() {
 
 
 
+async function purchase() {
+
+  if (!currentUser) return toast('Đăng nhập trước!', false);
+
+  const plan = PLANS[selectedPlan];
+
+  if (!plan || plan.auto) return toast('Gói này không hỗ trợ mua trực tiếp.', false);
+
+  const btn = document.getElementById('btn-purchase');
+
+  const key = (btn && btn.dataset.key) ? btn.dataset.key : currentUser;
+
+  const mode = (btn && btn.dataset.mode) ? btn.dataset.mode : 'account';
+
+  const isAccount = mode === 'account';
+
+  const deviceId = isAccount ? '' : document.getElementById('device-id').value.trim();
+
+  const origText = btn ? btn.textContent : '';
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Đang xử lý...'; }
+
+  showLoading('Đang tạo yêu cầu thanh toán...');
+
+  try {
+
+    const res = await fetch('/api/purchase-qr', {
+
+      method: 'POST',
+
+      headers: { 'Content-Type': 'application/json' },
+
+      body: JSON.stringify({
+
+        username: currentUser,
+
+        plan: selectedPlan,
+
+        device_id: deviceId
+
+      })
+
+    });
+
+    const data = await res.json();
+
+    hideLoading();
+
+    if (data.success) {
+
+      toast('Đã tạo yêu cầu thanh toán!', true);
+
+      if (btn) { btn.textContent = '⏳ Chờ thanh toán'; btn.disabled = false; }
+
+      if (data.qr_url) {
+
+        showActivateResult('pending', '🖼️', 'Quét QR thanh toán',
+
+          `Số tiền: <strong>${Number(data.amount).toLocaleString('vi-VN')}đ</strong><br>Nội dung chuyển khoản: <strong>NAP ${data.key.slice(0, 8)}</strong><br><br><img src="${data.qr_url}" style="max-width:260px; border-radius:12px; border:1px solid #1e1e2e;"><br><br>⏳ Hệ thống sẽ kích hoạt sau khi thanh toán thành công.`, data.key, null, isAccount);
+
+      } else {
+
+        showActivateResult('pending', '💳', 'Tạo yêu cầu thanh toán',
+
+          'Hiện chưa có QR tự động. Liên hệ <strong>@lemon_mmo</strong> để thanh toán và kích hoạt.', data.key, null, isAccount);
+
+      }
+
+      await checkAndActivateIfPaid(data.key, isAccount);
+
+    } else {
+
+      toast(data.message || 'Mua key thất bại', false);
+
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+
+    }
+
+  } catch (e) {
+
+    hideLoading();
+
+    toast('Lỗi kết nối', false);
+
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
+
+  }
+
+}
+
+
+
+async function checkAndActivateIfPaid(key, isAccount) {
+
+  const btn = document.getElementById('btn-purchase');
+
+  if (!key) return;
+
+  for (let i = 0; i < 5; i++) {
+
+    try {
+
+      const res = await fetch('/api/check-license', {
+
+        method: 'POST',
+
+        headers: { 'Content-Type': 'application/json' },
+
+        body: JSON.stringify({ key: key })
+
+      });
+
+      const data = await res.json();
+
+      if (data.success && data.status === 'active') {
+
+        toast('Thanh toán đã xác nhận! License đã kích hoạt.', true);
+
+        await fetchData(true);
+
+        renderAccountStatus();
+
+        renderMyLicenses();
+
+        if (btn) btn.style.display = 'none';
+
+        showActivateResult('success', '✅', 'Kích hoạt thành công!', data.message, key, data.license, isAccount);
+
+        return;
+
+      }
+
+      if (data.status === 'pending') {
+
+        toast('⏳ Vẫn chờ thanh toán...', true);
+
+      }
+
+    } catch (e) {}
+
+    await new Promise(r => setTimeout(r, 3000));
+
+  }
+
+}
+
+
+
 function showActivateResult(type, icon, title, desc, key, lic, isAccount) {
 
   const r = document.getElementById('activate-result');
+
+  const btn = document.getElementById('btn-purchase');
 
   r.style.display = 'block';
 
@@ -1763,6 +1998,26 @@ function showActivateResult(type, icon, title, desc, key, lic, isAccount) {
   }
 
   r.innerHTML = `<div class="icon">${icon}</div><h3>${title}</h3><p>${desc}</p>${info}`;
+
+  if (type === 'pending' && selectedPlan !== 'trial') {
+
+    if (btn) {
+
+      btn.style.display = 'inline-flex';
+
+      btn.dataset.key = key || '';
+
+      btn.dataset.mode = isAccount ? 'account' : 'device';
+
+      btn.textContent = currentUser ? '💳 Mua & Xác nhận thanh toán' : '💳 Mua key';
+
+    }
+
+  } else {
+
+    if (btn) btn.style.display = 'none';
+
+  }
 
 }
 
